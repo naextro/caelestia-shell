@@ -17,9 +17,23 @@ Item {
 
     required property PersistentProperties visibilities
 
+    // This detects when a new song starts
+    property string activeTitle: Players.active?.trackTitle ?? ""
+    onActiveTitleChanged: {
+    if (Players.active && Players.active.canSeek) {
+        Players.active.position = 0;
+        }
+    }
+
     property real playerProgress: {
         const active = Players.active;
-        return active?.length ? active.position / active.length : 0;
+        if (!active || !active.length || active.length <= 0) return 0;
+
+        // If position is reported as higher than length then the player is desyncd.
+        // We return 0 to keep the UI clean until the next metadata update.
+        if (active.position > active.length) return 0;
+
+        return active.position / active.length;
     }
 
     function lengthStr(length: int): string {
@@ -233,7 +247,11 @@ Item {
                 icon: "skip_next"
                 font.pointSize: Math.round(Appearance.font.size.large * 1.5)
                 disabled: !Players.active?.canGoNext
-                onClicked: Players.active?.next()
+                onClicked: {
+                    Players.active?.next();
+                    // Force the position to 0 immediately
+                    if (Players.active) Players.active.position = 0; 
+                }
             }
         }
 
